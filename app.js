@@ -103,21 +103,23 @@ function getDefaultState() {
     settings: {
       officeName: 'عقارات المصطفى',
       officeLogo: '',
-      officeAddress: 'بغداد',
-      adminPhone: '',
+      officeAddress: 'البصرة مناوي لجم',
+      adminPhone: '07705798533',
       defaultCommissionPct: 2,
       rentAlertDays: 5,
+      autoPrint: true,
       pinCode: ''
     },
     properties: [
       {
         id: 'pr1',
         code: 'P-101',
-        title: 'بيت حديث طابقين — المنصور',
+        plotNo: '145/22',
+        title: 'بيت حديث طابقين — مناوي لجم',
         type: 'بيت',
         purpose: 'بيع',
-        district: 'المنصور',
-        address: 'قرب تقاطع الرواد',
+        district: 'مناوي لجم',
+        address: 'البصرة - قرب الشارع الرئيسي',
         area: 200,
         rooms: 4,
         floors: 2,
@@ -132,11 +134,12 @@ function getDefaultState() {
       {
         id: 'pr2',
         code: 'P-102',
-        title: 'شقة مؤثثة 3 غرف — الكرادة',
+        plotNo: '88/14',
+        title: 'شقة مؤثثة 3 غرف — العشار',
         type: 'شقة',
         purpose: 'إيجار',
-        district: 'الكرادة',
-        address: 'مجمع حديث قرب الجادرية',
+        district: 'العشار',
+        address: 'البصرة - قرب الكورنيش',
         area: 140,
         rooms: 3,
         floors: 1,
@@ -151,11 +154,12 @@ function getDefaultState() {
       {
         id: 'pr3',
         code: 'P-103',
-        title: 'قطعة أرض سكنية ركن — حي الجامعة',
+        plotNo: '308/11',
+        title: 'قطعة أرض سكنية ركن — مناوي باشا',
         type: 'أرض',
         purpose: 'بيع',
-        district: 'حي الجامعة',
-        address: 'شارع تجاري 20م',
+        district: 'مناوي باشا',
+        address: 'البصرة - شارع تجاري 20م',
         area: 300,
         rooms: 0,
         floors: 0,
@@ -164,7 +168,7 @@ function getDefaultState() {
         ownerPhone: '07715554433',
         status: 'محجوز',
         photo: '',
-        notes: 'سند زراعي محوّل / طابو ملك صرف',
+        notes: 'طابو ملك صرف',
         createdAt: today
       }
     ],
@@ -175,7 +179,7 @@ function getDefaultState() {
         phone: '07701112233',
         role: 'شراء',
         preferredType: 'بيت',
-        preferredDistrict: 'المنصور',
+        preferredDistrict: 'مناوي لجم',
         maxBudget: 400000000,
         minArea: 150,
         notes: 'يفضل بيت طابقين قرب الشارع العام'
@@ -186,7 +190,7 @@ function getDefaultState() {
         phone: '07802223344',
         role: 'إيجار',
         preferredType: 'شقة',
-        preferredDistrict: 'الكرادة',
+        preferredDistrict: 'العشار',
         maxBudget: 1500000,
         minArea: 100,
         notes: 'مستعجل، عائلة صغيرة'
@@ -249,6 +253,30 @@ function getDefaultState() {
         note: ''
       }
     ],
+    carContracts: [
+      {
+        id: 'car1',
+        contractNo: 'CAR-701',
+        makeModel: 'تويوتا كامري',
+        year: '2022',
+        color: 'أبيض لؤلؤي',
+        plateNo: 'البصرة 45821',
+        chassisNo: '4T1B11HK5NU000123',
+        mileage: '38,000 كم',
+        sellerName: 'أحمد حسن',
+        sellerPhone: '07703334455',
+        sellerIdNo: '',
+        buyerName: 'علي جاسم',
+        buyerPhone: '07804445566',
+        buyerIdNo: '',
+        totalPrice: 32000000,
+        paidAmount: 25000000,
+        commission: 250000,
+        date: today,
+        time: '12:00',
+        notes: 'خالية من الحوادث، تسليم فوري مع السنوية'
+      }
+    ],
     notifications: []
   };
 }
@@ -259,14 +287,25 @@ function loadState() {
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw);
     const def = getDefaultState();
+    const mergedSettings = { ...def.settings, ...(parsed.settings || {}) };
+    if (!mergedSettings.officeAddress || mergedSettings.officeAddress === 'بغداد') {
+      mergedSettings.officeAddress = 'البصرة مناوي لجم';
+    }
+    if (!mergedSettings.adminPhone) {
+      mergedSettings.adminPhone = '07705798533';
+    }
+    if (mergedSettings.autoPrint === undefined) {
+      mergedSettings.autoPrint = true;
+    }
     return {
       ...def,
       ...parsed,
-      settings: { ...def.settings, ...(parsed.settings || {}) },
+      settings: mergedSettings,
       properties: parsed.properties || [],
       clients: parsed.clients || [],
       visits: parsed.visits || [],
       contracts: parsed.contracts || [],
+      carContracts: parsed.carContracts || [],
       payments: parsed.payments || [],
       expenses: parsed.expenses || [],
       notifications: parsed.notifications || []
@@ -283,7 +322,8 @@ let propPurposeFilter = 'all';
 let propStatusFilter = 'all';
 let clientSearch = '';
 let clientRoleFilter = 'all';
-let contractsSubTab = 'contracts'; // 'contracts' | 'visits'
+let contractsSubTab = 'contracts'; // 'contracts' | 'cars' | 'visits'
+let globalSearchQuery = '';
 let financeSubTab = 'payments';    // 'payments' | 'expenses'
 let deferredInstallPrompt = null;
 
@@ -443,9 +483,104 @@ function switchView(viewName) {
   renderCurrentView();
 }
 
+function getOfficeContactLine() {
+  const addr = state.settings.officeAddress || 'البصرة مناوي لجم';
+  const ph = state.settings.adminPhone || '07705798533';
+  return `${addr} • ${ph}`;
+}
+
+function maybeAutoPrint(forceFlag = null) {
+  const should = forceFlag !== null ? Boolean(forceFlag) : Boolean(state.settings.autoPrint);
+  if (!should) return;
+  setTimeout(() => {
+    try { window.print(); } catch {}
+  }, 420);
+}
+
+function sendClientOffersWhatsApp(clientId) {
+  const cl = state.clients.find((x) => x.id === clientId);
+  if (!cl) return;
+  const matches = getMatchingPropertiesForClient(cl);
+  const availAll = state.properties.filter((p) => p.status === 'متاح');
+  const list = (matches.length > 0 ? matches : availAll).slice(0, 5);
+  const heading = matches.length > 0 ? 'لدينا عروض عقارية جديدة مطابقة لطلبك' : 'نود تذكيركم بأحدث العروض المتوفرة داخل مكتبنا';
+  const itemsTxt = list.length === 0
+    ? 'حالياً تتوفر لدينا عروض جديدة عند التواصل.'
+    : list.map((p, i) => `${i + 1}. ${p.title}\n   📍 ${p.district}${p.plotNo ? ` | رقم القطعة: ${p.plotNo}` : ''} | ${p.area || 0} م²\n   💰 ${formatMoney(p.price)}${p.purpose === 'إيجار' ? ' شهرياً' : ''}`).join('\n\n');
+  const msg = `السلام عليكم ${cl.name} المحترم،\nتحية من ${state.settings.officeName} (${getOfficeContactLine()}).\n${heading}:\n\n${itemsTxt}\n\nللاستفسار أو حجز معاينة يرجى التواصل معنا أو زيارة المكتب.`;
+  openWhatsApp(cl.phone, msg);
+}
+
+function buildGlobalSearchResultsHtml(qRaw) {
+  const q = String(qRaw || '').trim().toLowerCase();
+  if (!q) return '';
+
+  const clientHits = state.clients.filter((c) =>
+    (c.name || '').toLowerCase().includes(q) ||
+    (c.phone || '').includes(q) ||
+    (c.preferredDistrict || '').toLowerCase().includes(q)
+  ).slice(0, 5);
+
+  const propHits = state.properties.filter((p) =>
+    (p.plotNo || '').toLowerCase().includes(q) ||
+    (p.code || '').toLowerCase().includes(q) ||
+    (p.district || '').toLowerCase().includes(q) ||
+    (p.address || '').toLowerCase().includes(q) ||
+    (p.title || '').toLowerCase().includes(q) ||
+    (p.ownerName || '').toLowerCase().includes(q)
+  ).slice(0, 5);
+
+  const carHits = (state.carContracts || []).filter((c) =>
+    (c.buyerName || '').toLowerCase().includes(q) ||
+    (c.sellerName || '').toLowerCase().includes(q) ||
+    (c.plateNo || '').toLowerCase().includes(q) ||
+    (c.makeModel || '').toLowerCase().includes(q)
+  ).slice(0, 4);
+
+  if (clientHits.length === 0 && propHits.length === 0 && carHits.length === 0) {
+    return `<div class="item-meta" style="text-align:center; padding:8px 0;">لا توجد نتائج مطابقة لـ «${escapeHTML(qRaw)}»</div>`;
+  }
+
+  return `
+    ${clientHits.map((c) => `
+      <div class="search-hit">
+        <div style="min-width:0;">
+          <div style="font-size:0.84rem; font-weight:800; color:var(--primary-dark);">👤 ${escapeHTML(c.name)}</div>
+          <div class="item-meta">${escapeHTML(c.phone)} • ${escapeHTML(c.role)}${c.preferredDistrict ? ` • ${escapeHTML(c.preferredDistrict)}` : ''}</div>
+        </div>
+        <button class="btn btn-sm btn-whatsapp" onclick="sendClientOffersWhatsApp('${c.id}')">تذكير بالعروض</button>
+      </div>
+    `).join('')}
+    ${propHits.map((p) => `
+      <div class="search-hit">
+        <div style="min-width:0;">
+          <div style="font-size:0.84rem; font-weight:800; color:var(--primary-dark);">🏠 ${escapeHTML(p.title)}</div>
+          <div class="item-meta">${p.plotNo ? `قطعة: <strong>${escapeHTML(p.plotNo)}</strong> • ` : ''}${escapeHTML(p.district)} • ${formatMoney(p.price)}</div>
+        </div>
+        <button class="btn btn-sm btn-gold" onclick="openPropertyCardDoc('${p.id}')">عرض</button>
+      </div>
+    `).join('')}
+    ${carHits.map((c) => `
+      <div class="search-hit">
+        <div style="min-width:0;">
+          <div style="font-size:0.84rem; font-weight:800; color:var(--primary-dark);">🚗 ${escapeHTML(c.makeModel)} ${escapeHTML(c.year || '')}</div>
+          <div class="item-meta">لوحة: ${escapeHTML(c.plateNo || '-')} • المشتري: ${escapeHTML(c.buyerName || '-')}</div>
+        </div>
+        <button class="btn btn-sm btn-secondary" onclick="openCarContractDoc('${c.id}')">العقد</button>
+      </div>
+    `).join('')}
+  `;
+}
+
+function onGlobalSearchInput(val) {
+  globalSearchQuery = val;
+  const box = document.getElementById('global-search-results');
+  if (box) box.innerHTML = buildGlobalSearchResultsHtml(val);
+}
+
 function renderHeader() {
   document.getElementById('header-office-name').textContent = state.settings.officeName || 'عقارات المصطفى';
-  document.getElementById('header-subtitle').textContent = state.settings.officeAddress || 'إدارة العقارات والدلالية';
+  document.getElementById('header-subtitle').textContent = getOfficeContactLine();
   const logoEl = document.getElementById('header-brand-logo');
   if (logoEl) logoEl.innerHTML = getOfficeLogoHtml(22);
   const pinLogo = document.getElementById('pin-brand-logo');
@@ -518,6 +653,12 @@ function renderHome() {
           <div class="hero-mini-val">${formatMoney(fin.totalExpenses)}</div>
         </div>
       </div>
+    </div>
+
+    <div class="global-search-card">
+      <div class="global-search-title">🔎 بحث سريع (اسم الزبون / رقم القطعة / مكان القطعة / لوحة سيارة)</div>
+      <input type="search" class="input" placeholder="اكتب اسم الزبون أو رقم القطعة مثل 145/22 أو المنطقة..." value="${escapeHTML(globalSearchQuery)}" oninput="onGlobalSearchInput(this.value)" />
+      <div id="global-search-results" class="global-search-results">${buildGlobalSearchResultsHtml(globalSearchQuery)}</div>
     </div>
 
     ${!isStandaloneInstalled() ? `
@@ -593,6 +734,12 @@ function renderHome() {
         </span>
         <span>تسجيل مصروفات</span>
       </button>
+      <button class="action-tile full-span" style="justify-content:center; border-color:#bae6fd; background:#f0f9ff;" onclick="contractsSubTab='cars'; openCarContractModal()">
+        <span class="action-icon" style="background:#e0f2fe; color:#0369a1;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+        </span>
+        <span style="color:#0c4a6e;">+ عقد بيع سيارة جديد (مع طباعة تلقائية)</span>
+      </button>
     </div>
 
     <div class="section-header">
@@ -633,6 +780,7 @@ function renderPropertyCardHtml(p) {
         <div class="item-meta">📍 ${escapeHTML(p.district || '')}${p.address ? ` • ${escapeHTML(p.address)}` : ''}</div>
         <div class="prop-specs">
           <span class="spec-pill">${escapeHTML(p.type)}</span>
+          ${p.plotNo ? `<span class="spec-pill" style="background:var(--gold-soft); color:var(--gold-text); border-color:#e6c46e;">قطعة: ${escapeHTML(p.plotNo)}</span>` : ''}
           <span class="spec-pill">${p.area || 0} م²</span>
           ${p.rooms > 0 ? `<span class="spec-pill">${p.rooms} غرف</span>` : ''}
           ${p.floors > 0 ? `<span class="spec-pill">${p.floors} طابق</span>` : ''}
@@ -653,7 +801,7 @@ function renderPropertyCardHtml(p) {
 function renderPropertiesView() {
   const q = propSearch.trim().toLowerCase();
   const filtered = state.properties.filter((p) => {
-    const mSearch = !q || (p.title || '').toLowerCase().includes(q) || (p.district || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q) || (p.ownerName || '').toLowerCase().includes(q);
+    const mSearch = !q || (p.title || '').toLowerCase().includes(q) || (p.district || '').toLowerCase().includes(q) || (p.plotNo || '').toLowerCase().includes(q) || (p.address || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q) || (p.ownerName || '').toLowerCase().includes(q);
     const mPur = propPurposeFilter === 'all' || p.purpose === propPurposeFilter;
     const mSt = propStatusFilter === 'all' || p.status === propStatusFilter;
     return mSearch && mPur && mSt;
@@ -761,6 +909,7 @@ function openPropertyModal(propId = null) {
         </div>
         <div class="form-group"><label class="form-label">كود العقار</label><input name="code" class="input" value="${escapeHTML(p?.code || autoCode)}" /></div>
       </div>
+      <div class="form-group"><label class="form-label">رقم القطعة / المقاطعة</label><input name="plotNo" class="input" placeholder="مثال: 145/22" value="${escapeHTML(p?.plotNo || '')}" /></div>
       <div class="form-group"><label class="form-label">ملاحظات ومواصفات</label><textarea name="notes" class="input" rows="2">${escapeHTML(p?.notes || '')}</textarea></div>
       <button type="submit" class="btn btn-primary btn-block">${p ? 'حفظ التعديلات' : 'إضافة العقار'}</button>
     </form>
@@ -776,6 +925,7 @@ function savePropertyForm(e, propId) {
     ...(existing || {}),
     id: propId || uid('pr'),
     code: fd.get('code').trim(),
+    plotNo: (fd.get('plotNo') || '').trim(),
     title: fd.get('title').trim(),
     purpose: fd.get('purpose'),
     type: fd.get('type'),
@@ -815,7 +965,7 @@ function deleteProperty(id) {
 }
 
 function buildPropertyShareText(p) {
-  return `عرض عقاري من ${state.settings.officeName}\n━━━━━━━━━━━━━━━━\n🏠 ${p.title}\n• النوع: ${p.type} (${p.purpose})\n• الكود: ${p.code || '-'}\n• المنطقة: ${p.district}${p.address ? ' - ' + p.address : ''}\n• المساحة: ${p.area || 0} م²\n${p.rooms > 0 ? `• الغرف: ${p.rooms} | الطوابق: ${p.floors || 1}\n` : ''}• السعر: ${formatMoney(p.price)}${p.purpose === 'إيجار' ? ' شهرياً' : ''}\n${p.notes ? `• التفاصيل: ${p.notes}\n` : ''}━━━━━━━━━━━━━━━━\nللاستفسار والمعاينة تواصل مع ${state.settings.officeName}`;
+  return `عرض عقاري من ${state.settings.officeName}\n━━━━━━━━━━━━━━━━\n🏠 ${p.title}\n• النوع: ${p.type} (${p.purpose})\n• الكود: ${p.code || '-'}${p.plotNo ? ` | رقم القطعة: ${p.plotNo}` : ''}\n• المنطقة: ${p.district}${p.address ? ' - ' + p.address : ''}\n• المساحة: ${p.area || 0} م²\n${p.rooms > 0 ? `• الغرف: ${p.rooms} | الطوابق: ${p.floors || 1}\n` : ''}• السعر: ${formatMoney(p.price)}${p.purpose === 'إيجار' ? ' شهرياً' : ''}\n${p.notes ? `• التفاصيل: ${p.notes}\n` : ''}━━━━━━━━━━━━━━━━\nللاستفسار والمعاينة: ${state.settings.officeName} (${getOfficeContactLine()})`;
 }
 
 function sharePropertyWhatsApp(propId, targetPhone = '') {
@@ -838,7 +988,7 @@ function openPropertyCardDoc(propId) {
           <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
           <div>
             <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
-            <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHTML(state.settings.officeAddress || '')} • كود: ${escapeHTML(p.code || '-')}</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())} • كود: ${escapeHTML(p.code || '-')}${p.plotNo ? ` • قطعة: ${escapeHTML(p.plotNo)}` : ''}</div>
           </div>
         </div>
         <span class="doc-badge">${escapeHTML(p.purpose)} • ${escapeHTML(p.status)}</span>
@@ -886,8 +1036,8 @@ function openPropertyMatchesModal(propId) {
 }
 
 function exportPropertiesCSV() {
-  const headers = ['الكود', 'العنوان', 'الغرض', 'النوع', 'المنطقة', 'المساحة م2', 'السعر د.ع', 'الحالة', 'المالك', 'الهاتف'];
-  const rows = state.properties.map((p) => [p.code, p.title, p.purpose, p.type, p.district, p.area, p.price, p.status, p.ownerName, p.ownerPhone]);
+  const headers = ['الكود', 'رقم القطعة', 'العنوان', 'الغرض', 'النوع', 'المنطقة', 'المساحة م2', 'السعر د.ع', 'الحالة', 'المالك', 'الهاتف'];
+  const rows = state.properties.map((p) => [p.code, p.plotNo || '', p.title, p.purpose, p.type, p.district, p.area, p.price, p.status, p.ownerName, p.ownerPhone]);
   const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -942,7 +1092,7 @@ function renderClientsView() {
           ${cl.notes ? `<div class="item-meta" style="margin-bottom:8px;">${escapeHTML(cl.notes)}</div>` : ''}
           <div class="item-actions">
             <button class="btn btn-sm btn-gold" onclick="openClientMatchesModal('${cl.id}')">العقارات المطابقة (${matches.length})</button>
-            <button class="btn btn-sm btn-whatsapp" onclick="openWhatsApp('${escapeHTML(cl.phone)}', 'السلام عليكم ${escapeHTML(cl.name)}، تحيات ${escapeHTML(state.settings.officeName)}.')">واتساب</button>
+            <button class="btn btn-sm btn-whatsapp" onclick="sendClientOffersWhatsApp('${cl.id}')">تذكير بالعروض (واتساب)</button>
             <button class="btn btn-sm btn-secondary" onclick="openClientModal('${cl.id}')">تعديل</button>
             <button class="btn btn-sm btn-danger" onclick="deleteClient('${cl.id}')">حذف</button>
           </div>
@@ -1051,7 +1201,8 @@ function openClientMatchesModal(clientId) {
 function renderContractsView() {
   document.getElementById('view-contracts').innerHTML = `
     <div class="segmented">
-      <button class="seg-btn ${contractsSubTab === 'contracts' ? 'active' : ''}" onclick="contractsSubTab='contracts'; renderContractsView()">العقود والإيجارات (${state.contracts.length})</button>
+      <button class="seg-btn ${contractsSubTab === 'contracts' ? 'active' : ''}" onclick="contractsSubTab='contracts'; renderContractsView()">عقود العقارات (${state.contracts.length})</button>
+      <button class="seg-btn ${contractsSubTab === 'cars' ? 'active' : ''}" onclick="contractsSubTab='cars'; renderContractsView()">عقود السيارات (${(state.carContracts || []).length})</button>
       <button class="seg-btn ${contractsSubTab === 'visits' ? 'active' : ''}" onclick="contractsSubTab='visits'; renderContractsView()">المعاينات (${state.visits.length})</button>
     </div>
     <div id="contracts-sub"></div>
@@ -1087,6 +1238,40 @@ function renderContractsView() {
               ${ct.type === 'إيجار' && ct.status === 'نشط' ? `<button class="btn btn-sm btn-gold" onclick="markRentPaid('${ct.id}')">قبض إيجار الشهر</button>` : ''}
               <button class="btn btn-sm btn-whatsapp" onclick="sendRentReminderWhatsApp('${ct.id}')">واتساب</button>
               <button class="btn btn-sm btn-danger" onclick="deleteContract('${ct.id}')">حذف</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    `;
+  } else if (contractsSubTab === 'cars') {
+    const cars = state.carContracts || [];
+    sub.innerHTML = `
+      <div class="section-header" style="margin-top:0;">
+        <h2 class="section-title">عقود بيع السيارات</h2>
+        <button class="btn btn-sm btn-primary" onclick="openCarContractModal()">+ عقد سيارة</button>
+      </div>
+      ${cars.length === 0 ? '<div class="empty-state">لا توجد عقود بيع سيارات مسجلة بعد.</div>' : cars.map((c) => {
+        const rem = Math.max(0, (Number(c.totalPrice) || 0) - (Number(c.paidAmount) || 0));
+        return `
+          <div class="item-card">
+            <div class="item-top">
+              <div>
+                <h3 class="item-title">🚗 ${escapeHTML(c.makeModel)} ${escapeHTML(c.year || '')} • ${escapeHTML(c.contractNo || '')}</h3>
+                <div class="item-meta">لوحة: <strong>${escapeHTML(c.plateNo || '-')}</strong> • اللون: ${escapeHTML(c.color || '-')} • ${c.date}</div>
+                <div class="item-meta">البائع: ${escapeHTML(c.sellerName)} ← المشتري: ${escapeHTML(c.buyerName)}</div>
+              </div>
+              <span class="badge badge-car">بيع سيارة</span>
+            </div>
+            <div class="item-stats">
+              <div><div class="mini-stat-label">السعر الكلي</div><div class="mini-stat-val">${formatMoney(c.totalPrice)}</div></div>
+              <div><div class="mini-stat-label">الواصل / العربون</div><div class="mini-stat-val" style="color:var(--success)">${formatMoney(c.paidAmount)}</div></div>
+              <div><div class="mini-stat-label">المتبقي</div><div class="mini-stat-val" style="color:${rem > 0 ? 'var(--danger)' : 'var(--success)'}">${formatMoney(rem)}</div></div>
+            </div>
+            <div class="item-actions">
+              <button class="btn btn-sm btn-primary" onclick="openCarContractDoc('${c.id}', false)">طباعة العقد</button>
+              <button class="btn btn-sm btn-whatsapp" onclick="sendCarContractWhatsApp('${c.id}', 'buyer')">واتساب المشتري</button>
+              <button class="btn btn-sm btn-secondary" onclick="openCarContractModal('${c.id}')">تعديل</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteCarContract('${c.id}')">حذف</button>
             </div>
           </div>
         `;
@@ -1208,6 +1393,8 @@ function saveContractForm(e) {
   closeModal();
   showToast('تم حفظ العقد بنجاح', 'success');
   renderCurrentView();
+  openContractDoc(ct.id);
+  maybeAutoPrint();
 }
 
 function openContractDoc(contractId) {
@@ -1224,7 +1411,7 @@ function openContractDoc(contractId) {
           <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
           <div>
             <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
-            <div style="font-size:0.72rem; color:var(--text-muted);">رقم العقد: ${escapeHTML(ct.contractNo)} • ${ct.startDate}</div>
+            <div style="font-size:0.71rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())}</div><div style="font-size:0.71rem; color:var(--text-muted);">رقم العقد: ${escapeHTML(ct.contractNo)} • ${ct.startDate}</div>
           </div>
         </div>
         <span class="doc-badge">عقد ${escapeHTML(ct.type)}</span>
@@ -1273,6 +1460,7 @@ function markRentPaid(contractId) {
   showToast('تم تسجيل قبض الإيجار وإصدار الوصل', 'success');
   renderCurrentView();
   openPaymentVoucherModal(pm.id);
+  maybeAutoPrint();
 }
 
 function sendRentReminderWhatsApp(contractId) {
@@ -1287,6 +1475,192 @@ function sendRentReminderWhatsApp(contractId) {
 function deleteContract(id) {
   if (!confirm('حذف هذا العقد؟')) return;
   state.contracts = state.contracts.filter((c) => c.id !== id);
+  saveState();
+  renderContractsView();
+}
+
+
+/* ==========================================================================
+   CAR SALE CONTRACTS (عقود بيع السيارات + طباعة تلقائية)
+   ========================================================================== */
+function openCarContractModal(carId = null) {
+  const c = carId ? (state.carContracts || []).find((x) => x.id === carId) : null;
+  const autoNo = `CAR-${701 + (state.carContracts || []).length}`;
+  openModal(
+    c ? 'تعديل عقد بيع سيارة' : 'إنشاء عقد بيع سيارة جديد',
+    `
+    <form onsubmit="saveCarContractForm(event, '${carId || ''}')">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم العقد</label><input required name="contractNo" class="input" value="${escapeHTML(c?.contractNo || autoNo)}" /></div>
+        <div class="form-group"><label class="form-label">التاريخ</label><input required type="date" name="date" class="input" value="${escapeHTML(c?.date || todayISO())}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">نوع / ماركة السيارة</label><input required name="makeModel" class="input" placeholder="مثال: تويوتا كامري" value="${escapeHTML(c?.makeModel || '')}" /></div>
+        <div class="form-group"><label class="form-label">الموديل (السنة)</label><input required name="year" class="input" placeholder="2022" value="${escapeHTML(c?.year || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">اللون</label><input name="color" class="input" placeholder="أبيض / أسود..." value="${escapeHTML(c?.color || '')}" /></div>
+        <div class="form-group"><label class="form-label">رقم اللوحة / المحافظة</label><input required name="plateNo" class="input" placeholder="البصرة 12345" value="${escapeHTML(c?.plateNo || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم الشاصي (VIN)</label><input name="chassisNo" class="input" style="direction:ltr;" placeholder="اختياري..." value="${escapeHTML(c?.chassisNo || '')}" /></div>
+        <div class="form-group"><label class="form-label">الممشى (العداد)</label><input name="mileage" class="input" placeholder="مثال: 45,000 كم" value="${escapeHTML(c?.mileage || '')}" /></div>
+      </div>
+      <hr style="border:none; border-top:1px dashed var(--border); margin:8px 0;" />
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">اسم البائع</label><input required name="sellerName" class="input" value="${escapeHTML(c?.sellerName || '')}" /></div>
+        <div class="form-group"><label class="form-label">هاتف البائع</label><input type="tel" name="sellerPhone" class="input" placeholder="0770xxxxxxx" value="${escapeHTML(c?.sellerPhone || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">اسم المشتري</label><input required name="buyerName" class="input" value="${escapeHTML(c?.buyerName || '')}" /></div>
+        <div class="form-group"><label class="form-label">هاتف المشتري (واتساب)</label><input type="tel" name="buyerPhone" class="input" placeholder="0780xxxxxxx" value="${escapeHTML(c?.buyerPhone || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم هوية البائع</label><input name="sellerIdNo" class="input" placeholder="اختياري" value="${escapeHTML(c?.sellerIdNo || '')}" /></div>
+        <div class="form-group"><label class="form-label">رقم هوية المشتري</label><input name="buyerIdNo" class="input" placeholder="اختياري" value="${escapeHTML(c?.buyerIdNo || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">السعر الكلي (د.ع)</label><input required type="number" min="0" name="totalPrice" class="input" value="${c?.totalPrice ?? ''}" /></div>
+        <div class="form-group"><label class="form-label">الواصل / العربون (د.ع)</label><input type="number" min="0" name="paidAmount" class="input" value="${c?.paidAmount ?? 0}" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">مبلغ الدلالية / العمولة (د.ع)</label><input type="number" min="0" name="commission" class="input" value="${c?.commission ?? 0}" /></div>
+      <div class="form-group"><label class="form-label">ملاحظات وشروط البيع</label><textarea name="notes" class="input" rows="2">${escapeHTML(c?.notes || '')}</textarea></div>
+      ${!carId ? `
+        <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="chk-car-comm" name="addCommissionPayment" checked />
+          <label for="chk-car-comm" style="font-size:0.8rem; font-weight:700;">إصدار وصل قبض تلقائي لمبلغ العمولة في المدفوعات</label>
+        </div>
+      ` : ''}
+      <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="chk-car-print" name="autoPrintNow" ${state.settings.autoPrint !== false ? 'checked' : ''} />
+        <label for="chk-car-print" style="font-size:0.8rem; font-weight:700;">🖨 طباعة العقد تلقائياً بعد الحفظ</label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${c ? 'حفظ التعديلات وفتح العقد' : 'حفظ عقد بيع السيارة'}</button>
+    </form>
+    `
+  );
+}
+
+function saveCarContractForm(e, carId) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  if (!state.carContracts) state.carContracts = [];
+  const data = {
+    id: carId || uid('car'),
+    contractNo: fd.get('contractNo').trim(),
+    date: fd.get('date'),
+    time: new Date().toTimeString().slice(0, 5),
+    makeModel: fd.get('makeModel').trim(),
+    year: fd.get('year').trim(),
+    color: fd.get('color').trim(),
+    plateNo: fd.get('plateNo').trim(),
+    chassisNo: fd.get('chassisNo').trim(),
+    mileage: fd.get('mileage').trim(),
+    sellerName: fd.get('sellerName').trim(),
+    sellerPhone: fd.get('sellerPhone').trim(),
+    sellerIdNo: fd.get('sellerIdNo').trim(),
+    buyerName: fd.get('buyerName').trim(),
+    buyerPhone: fd.get('buyerPhone').trim(),
+    buyerIdNo: fd.get('buyerIdNo').trim(),
+    totalPrice: Number(fd.get('totalPrice')) || 0,
+    paidAmount: Number(fd.get('paidAmount')) || 0,
+    commission: Number(fd.get('commission')) || 0,
+    notes: fd.get('notes').trim()
+  };
+
+  if (carId) {
+    const idx = state.carContracts.findIndex((x) => x.id === carId);
+    if (idx !== -1) state.carContracts[idx] = data;
+    showToast('تم تحديث عقد السيارة', 'success');
+  } else {
+    state.carContracts.unshift(data);
+    if (fd.get('addCommissionPayment') && data.commission > 0) {
+      state.payments.unshift({
+        id: uid('pm'),
+        receiptNo: String(1001 + state.payments.length),
+        category: 'دلالية / عمولة سيارة',
+        payerName: data.buyerName,
+        phone: data.buyerPhone,
+        propertyId: '',
+        amount: data.commission,
+        paymentMethod: 'نقدي',
+        date: data.date,
+        time: data.time,
+        note: `عمولة بيع سيارة ${data.makeModel} ${data.year} (${data.plateNo})`
+      });
+    }
+    pushNotification('عقد بيع سيارة جديد', `${data.makeModel} ${data.year} • ${data.plateNo}`);
+    showToast('تم حفظ عقد بيع السيارة', 'success');
+  }
+
+  const doPrint = Boolean(fd.get('autoPrintNow'));
+  saveState();
+  contractsSubTab = 'cars';
+  switchView('contracts');
+  openCarContractDoc(data.id, doPrint);
+}
+
+function openCarContractDoc(carId, autoPrintNow = false) {
+  const c = (state.carContracts || []).find((x) => x.id === carId);
+  if (!c) return;
+  const rem = Math.max(0, (Number(c.totalPrice) || 0) - (Number(c.paidAmount) || 0));
+  openModal(
+    'وثيقة عقد بيع سيارة رسمي',
+    `
+    <div class="official-doc">
+      <div class="doc-header">
+        <div class="doc-brand">
+          <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
+          <div>
+            <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
+            <div style="font-size:0.71rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())}</div>
+            <div style="font-size:0.71rem; color:var(--text-muted);">رقم العقد: ${escapeHTML(c.contractNo)} • ${c.date}</div>
+          </div>
+        </div>
+        <span class="doc-badge">عقد بيع سيارة</span>
+      </div>
+      <div class="doc-amount">
+        <strong style="font-size:0.9rem;">${escapeHTML(c.makeModel)} ${escapeHTML(c.year || '')}</strong>
+        <strong style="font-size:1.1rem; color:var(--primary);">${formatMoney(c.totalPrice)}</strong>
+      </div>
+      <div class="doc-grid">
+        <div class="doc-field"><div class="doc-field-label">رقم اللوحة / المحافظة</div><div class="doc-field-val">${escapeHTML(c.plateNo || '-')}</div></div>
+        <div class="doc-field"><div class="doc-field-label">اللون</div><div class="doc-field-val">${escapeHTML(c.color || '-')}</div></div>
+        <div class="doc-field"><div class="doc-field-label">رقم الشاصي (VIN)</div><div class="doc-field-val" style="direction:ltr; font-size:0.76rem;">${escapeHTML(c.chassisNo || '-')}</div></div>
+        <div class="doc-field"><div class="doc-field-label">العداد / الممشى</div><div class="doc-field-val">${escapeHTML(c.mileage || '-')}</div></div>
+        <div class="doc-field"><div class="doc-field-label">الطرف الأول (البائع)</div><div class="doc-field-val">${escapeHTML(c.sellerName)}<br/><span style="font-size:0.72rem; color:var(--text-muted);">${escapeHTML(c.sellerPhone || '')}${c.sellerIdNo ? ` • هوية: ${escapeHTML(c.sellerIdNo)}` : ''}</span></div></div>
+        <div class="doc-field"><div class="doc-field-label">الطرف الثاني (المشتري)</div><div class="doc-field-val">${escapeHTML(c.buyerName)}<br/><span style="font-size:0.72rem; color:var(--text-muted);">${escapeHTML(c.buyerPhone || '')}${c.buyerIdNo ? ` • هوية: ${escapeHTML(c.buyerIdNo)}` : ''}</span></div></div>
+        <div class="doc-field"><div class="doc-field-label">الواصل / العربون</div><div class="doc-field-val" style="color:var(--success);">${formatMoney(c.paidAmount)}</div></div>
+        <div class="doc-field"><div class="doc-field-label">المتبقي بذمة المشتري</div><div class="doc-field-val" style="color:${rem > 0 ? 'var(--danger)' : 'var(--success)'};">${formatMoney(rem)}</div></div>
+        <div class="doc-field full"><div class="doc-field-label">أجرة الدلالية / العمولة</div><div class="doc-field-val">${formatMoney(c.commission)}</div></div>
+        ${c.notes ? `<div class="doc-field full"><div class="doc-field-label">الشروط والملاحظات</div><div class="doc-field-val">${escapeHTML(c.notes)}</div></div>` : ''}
+      </div>
+      <div class="doc-signatures">
+        <div>توقيع وبصمة البائع<div class="sig-line">الاسم والتوقيع</div></div>
+        <div>توقيع وبصمة المشتري / المكتب<div class="sig-line">التوقيع والختم</div></div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;" class="no-print">
+      <button class="btn btn-primary" onclick="window.print()">طباعة العقد</button>
+      <button class="btn btn-whatsapp" onclick="sendCarContractWhatsApp('${c.id}', 'buyer')">إرسال واتساب</button>
+    </div>
+    `
+  );
+  if (autoPrintNow) maybeAutoPrint(true);
+}
+
+function sendCarContractWhatsApp(carId, target = 'buyer') {
+  const c = (state.carContracts || []).find((x) => x.id === carId);
+  if (!c) return;
+  const rem = Math.max(0, (Number(c.totalPrice) || 0) - (Number(c.paidAmount) || 0));
+  const phone = target === 'seller' ? c.sellerPhone : c.buyerPhone;
+  const msg = `عقد بيع سيارة - ${state.settings.officeName}\n(${getOfficeContactLine()})\nرقم العقد: ${c.contractNo} | التاريخ: ${c.date}\n━━━━━━━━━━━━━━━━\n🚗 ${c.makeModel} (${c.year || ''})\n• اللوحة: ${c.plateNo || '-'} | اللون: ${c.color || '-'}\n${c.chassisNo ? `• الشاصي: ${c.chassisNo}\n` : ''}• البائع: ${c.sellerName}\n• المشتري: ${c.buyerName}\n• السعر الكلي: ${formatMoney(c.totalPrice)}\n• الواصل: ${formatMoney(c.paidAmount)}\n• المتبقي: ${formatMoney(rem)}\n• الدلالية: ${formatMoney(c.commission)}`;
+  openWhatsApp(phone, msg);
+}
+
+function deleteCarContract(id) {
+  if (!confirm('حذف عقد بيع السيارة هذا؟')) return;
+  state.carContracts = (state.carContracts || []).filter((x) => x.id !== id);
   saveState();
   renderContractsView();
 }
@@ -1493,7 +1867,7 @@ function openPaymentVoucherModal(id) {
           <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
           <div>
             <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
-            <div style="font-size:0.72rem; color:var(--text-muted);">رقم الوصل: #${escapeHTML(pm.receiptNo)} • ${pm.date} ${pm.time ? `(${formatTime12h(pm.time)})` : ''}</div>
+            <div style="font-size:0.71rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())}</div><div style="font-size:0.71rem; color:var(--text-muted);">رقم الوصل: #${escapeHTML(pm.receiptNo)} • ${pm.date} ${pm.time ? `(${formatTime12h(pm.time)})` : ''}</div>
           </div>
         </div>
         <span class="doc-badge commission">وصل قبض • ${escapeHTML(pm.category)}</span>
@@ -1579,6 +1953,7 @@ function saveExpenseForm(e) {
   showToast('تم تسجيل المصروف', 'success');
   renderCurrentView();
   openExpenseVoucherModal(ex.id);
+  maybeAutoPrint();
 }
 
 function openExpenseVoucherModal(id) {
@@ -1593,7 +1968,7 @@ function openExpenseVoucherModal(id) {
           <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
           <div>
             <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
-            <div style="font-size:0.72rem; color:var(--text-muted);">رقم السند: #${escapeHTML(ex.voucherNo)} • ${ex.date}</div>
+            <div style="font-size:0.71rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())}</div><div style="font-size:0.71rem; color:var(--text-muted);">رقم السند: #${escapeHTML(ex.voucherNo)} • ${ex.date}</div>
           </div>
         </div>
         <span class="doc-badge expense">وصل مصروفات</span>
@@ -1665,6 +2040,10 @@ function openSettingsModal() {
         <div class="form-group"><label class="form-label">تنبيه الإيجار قبل (أيام)</label><input type="number" min="1" max="30" name="rentAlertDays" class="input" value="${s.rentAlertDays || 5}" /></div>
         <div class="form-group"><label class="form-label">رمز قفل PIN (اختياري)</label><input type="password" inputmode="numeric" maxlength="6" name="pinCode" class="input" value="${escapeHTML(s.pinCode || '')}" /></div>
       </div>
+      <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="chk-auto-print" name="autoPrint" ${s.autoPrint !== false ? 'checked' : ''} />
+        <label for="chk-auto-print" style="font-size:0.84rem; font-weight:700;">🖨 تفعيل الطباعة التلقائية بعد حفظ العقود والوصولات</label>
+      </div>
       <button type="submit" class="btn btn-primary btn-block">حفظ الإعدادات</button>
     </form>
 
@@ -1689,6 +2068,7 @@ function saveSettingsForm(e) {
   state.settings.adminPhone = fd.get('adminPhone').trim();
   state.settings.rentAlertDays = Math.max(1, Number(fd.get('rentAlertDays')) || 5);
   state.settings.pinCode = fd.get('pinCode').trim();
+  state.settings.autoPrint = Boolean(fd.get('autoPrint'));
   if (tempOfficeLogo !== null) state.settings.officeLogo = tempOfficeLogo;
   saveState();
   closeModal();
@@ -1724,7 +2104,7 @@ function importBackup(e) {
 
 function clearAllData() {
   if (!confirm('تحذير: سيتم مسح جميع العقارات والعملاء والعقود والمدفوعات والمصروفات. هل أنت متأكد؟')) return;
-  state = { settings: { ...state.settings }, properties: [], clients: [], visits: [], contracts: [], payments: [], expenses: [], notifications: [] };
+  state = { settings: { ...state.settings }, properties: [], clients: [], visits: [], contracts: [], carContracts: [], payments: [], expenses: [], notifications: [] };
   saveState();
   closeModal();
   showToast('تم تصفير البيانات بالكامل', 'success');
