@@ -842,3 +842,321 @@ html, body {
 .action-tile.full-span {
   grid-column: 1 / -1;
 }
+
+/* ==========================================================================
+   Official Office Paper Contracts (Exact Printable A4 Templates)
+   ========================================================================== */
+.paper-contract {
+  position: relative;
+  background: #ffffff;
+  color: #111827;
+  border: 2px solid #0f2942;
+  border-radius: 10px;
+  padding: 12px 14px 16px;
+  margin-bottom: 12px;
+  font-size: 0.77rem;
+  line-height: 1.55;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pc-banner {
+  background: linear-gradient(180deg, #9ad1dc 0%, #ccebf0 55%, #eef9fb 100%);
+  border: 1.5px solid #1e3a5f;
+  border-radius: 14px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pc-banner.car {
+  background: linear-gradient(180deg, #f1f5f9 0%, #e0f2fe 50%, #ffffff 100%);
+  border-color: #b91c1c;
+}
+
+.pc-brand-side {
+  width: 66px;
+  text-align: center;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pc-logo-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #0f2942;
+  color: #f3d27a;
+}
+.pc-logo-box img { width: 100%; height: 100%; object-fit: cover; }
+
+.pc-slogan {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #065f46;
+  white-space: nowrap;
+}
+
+.pc-center-title {
+  text-align: center;
+  flex: 1;
+}
+
+.pc-office-name {
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: #dc2626;
+  line-height: 1.2;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.8);
+}
+
+.pc-office-sub {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0f2942;
+  margin-top: 2px;
+}
+
+.pc-contact-mini {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 1px;
+}
+
+.pc-doc-pill {
+  display: table;
+  margin: 4px auto 8px;
+  padding: 2px 24px;
+  background: #fef9c3;
+  border: 1.5px solid #991b1b;
+  border-radius: 9px;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #0f172a;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pc-date-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #111827;
+  margin-bottom: 6px;
+}
+
+.pc-parties-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pc-party-box {
+  border: 1.2px solid #94a3b8;
+  border-radius: 10px;
+  padding: 6px 8px;
+  background: rgba(255,255,255,0.92);
+}
+
+.pc-party-box.car-box {
+  border: 1.5px solid #dc2626;
+}
+
+.pc-party-head {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #b91c1c;
+  text-align: center;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed #cbd5e1;
+  padding-bottom: 2px;
+}
+
+.pc-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 3px;
+  font-size: 0.72rem;
+}
+
+.pc-line-lbl {
+  font-weight: 800;
+  color: #0f2942;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pc-line-val {
+  flex: 1;
+  border-bottom: 1px dotted #475569;
+  font-weight: 700;
+  color: #000000;
+  padding: 0 3px;
+  min-height: 16px;
+  word-break: break-word;
+}
+
+.pc-val-inline {
+  display: inline-block;
+  border-bottom: 1px dotted #334155;
+  padding: 0 5px;
+  font-weight: 800;
+  color: #000;
+  min-width: 44px;
+  text-align: center;
+}
+
+.pc-clauses {
+  position: relative;
+  z-index: 2;
+  margin: 6px 0;
+}
+
+.pc-clause {
+  margin-bottom: 5px;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  text-align: justify;
+}
+
+.pc-clause strong.pc-num {
+  color: #0f2942;
+  font-weight: 900;
+}
+
+.pc-clause.blue {
+  color: #0369a1;
+  font-weight: 800;
+}
+
+.pc-terms-box {
+  border: 1.5px solid #dc2626;
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin: 7px 0;
+  background: rgba(255,255,255,0.94);
+  font-size: 0.69rem;
+  line-height: 1.5;
+}
+
+.pc-terms-box ul {
+  margin: 0;
+  padding-right: 16px;
+}
+
+.pc-terms-box li {
+  margin-bottom: 3px;
+}
+
+.pc-highlight-bar {
+  display: inline-block;
+  background: #fde047;
+  color: #7f1d1d;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  margin: 3px 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pc-highlight-center {
+  text-align: center;
+  margin: 8px 0;
+}
+
+.pc-notes-lines {
+  border-bottom: 1px dotted #64748b;
+  min-height: 22px;
+  padding: 2px 4px;
+  font-weight: 700;
+  font-size: 0.73rem;
+}
+
+.pc-footer-sigs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  text-align: center;
+  margin-top: 20px;
+  padding-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.pc-footer-sigs.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.pc-sig-mid {
+  color: #b91c1c;
+  text-decoration: underline;
+  align-self: center;
+}
+
+.pc-sig-sub {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 2px;
+}
+
+.pc-sig-space {
+  height: 30px;
+  border-bottom: 1px dashed #64748b;
+  margin: 4px 10px 0;
+}
+
+.pc-watermark {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.06;
+  pointer-events: none;
+  z-index: 1;
+  text-align: center;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+  .paper-contract {
+    border: 2px solid #0f2942 !important;
+    border-radius: 6px !important;
+    padding: 10mm 11mm !important;
+    font-size: 11pt !important;
+    line-height: 1.65 !important;
+    min-height: 268mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .pc-office-name { font-size: 22pt !important; }
+  .pc-office-sub { font-size: 11.5pt !important; }
+  .pc-line, .pc-clause { font-size: 10.5pt !important; }
+  .pc-terms-box { font-size: 9.5pt !important; }
+  .pc-footer-sigs { margin-top: 22px !important; font-size: 10.5pt !important; }
+  .pc-sig-space { height: 42px !important; }
+}

@@ -483,6 +483,54 @@ function switchView(viewName) {
   renderCurrentView();
 }
 
+function getArabicWeekday(isoDate) {
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const d = isoDate ? new Date(`${isoDate}T12:00:00`) : new Date();
+  return Number.isNaN(d.getTime()) ? '' : days[d.getDay()];
+}
+
+function getContractBrandBannerHtml(isCar = false) {
+  const logoHtml = state?.settings?.officeLogo
+    ? `<img src="${state.settings.officeLogo}" alt="شعار" />`
+    : (isCar
+      ? `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`
+      : defaultOfficeLogoSvg(28));
+  if (isCar) {
+    return `
+      <div class="pc-banner car">
+        <div class="pc-brand-side">
+          <div class="pc-logo-box" style="background:#b91c1c; color:#fff;">${logoHtml}</div>
+        </div>
+        <div class="pc-center-title">
+          <div class="pc-office-name">مكتب المصطفى</div>
+          <div class="pc-office-sub">لكتابة عقود السيارات</div>
+          <div class="pc-office-sub" style="font-size:0.7rem; color:#475569;">وكتابة كافة العقود الرسمية</div>
+          <div class="pc-contact-mini">${escapeHTML(getOfficeContactLine())}</div>
+        </div>
+        <div class="pc-brand-side">
+          <div class="pc-logo-box" style="background:#0f2942; color:#f3d27a;">${defaultOfficeLogoSvg(26)}</div>
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <div class="pc-banner">
+      <div class="pc-brand-side">
+        <div class="pc-logo-box" style="background:#065f46; color:#d1fae5;">${logoHtml}</div>
+        <span class="pc-slogan">بيتك علينا</span>
+      </div>
+      <div class="pc-center-title">
+        <div class="pc-office-name">${escapeHTML(state.settings.officeName || 'عقارات المصطفى')}</div>
+        <div class="pc-office-sub">بيع وشراء إيجار في كافة مناطق البصرة</div>
+        <div class="pc-contact-mini">${escapeHTML(getOfficeContactLine())}</div>
+      </div>
+      <div class="pc-brand-side">
+        <div class="pc-logo-box">${getOfficeLogoHtml(26)}</div>
+      </div>
+    </div>
+  `;
+}
+
 function getOfficeContactLine() {
   const addr = state.settings.officeAddress || 'البصرة مناوي لجم';
   const ph = state.settings.adminPhone || '07705798533';
@@ -1309,37 +1357,58 @@ function renderContractsView() {
 }
 
 function openContractModal() {
-  const pOpts = state.properties.map((p) => `<option value="${p.id}" data-price="${p.price}" data-purpose="${p.purpose}">${escapeHTML(p.title)} (${escapeHTML(p.purpose)})</option>`).join('');
-  const cOpts = state.clients.map((c) => `<option value="${c.id}">${escapeHTML(c.name)} (${escapeHTML(c.phone)})</option>`).join('');
+  const pOpts = state.properties.map((p) => `<option value="${p.id}" data-price="${p.price}" data-purpose="${p.purpose}" data-district="${escapeHTML(p.district || '')}" data-plot="${escapeHTML(p.plotNo || '')}" data-owner="${escapeHTML(p.ownerName || '')}" data-ownerphone="${escapeHTML(p.ownerPhone || '')}">${escapeHTML(p.title)} (${escapeHTML(p.purpose)})</option>`).join('');
+  const cOpts = state.clients.map((c) => `<option value="${c.id}" data-phone="${escapeHTML(c.phone || '')}">${escapeHTML(c.name)} (${escapeHTML(c.phone)})</option>`).join('');
   const autoNo = `C-${501 + state.contracts.length}`;
   openModal(
-    'إنشاء عقد بيع / إيجار',
+    'إنشاء عقد بيع / إيجار (نموذج المكتب الرسمي)',
     `
     <form onsubmit="saveContractForm(event)">
       <div class="form-row">
         <div class="form-group"><label class="form-label">رقم العقد</label><input required name="contractNo" class="input" value="${autoNo}" /></div>
-        <div class="form-group"><label class="form-label">نوع العقد</label><select name="type" class="select"><option value="بيع">بيع</option><option value="إيجار">إيجار</option></select></div>
+        <div class="form-group"><label class="form-label">نوع العقد</label><select name="type" class="select"><option value="بيع">عقد بيع عقار</option><option value="إيجار">عقد إيجار</option></select></div>
       </div>
-      <div class="form-group"><label class="form-label">العقار</label><select required name="propertyId" class="select">${pOpts || '<option value="">أضف عقاراً أولاً</option>'}</select></div>
+      <div class="form-group"><label class="form-label">العقار</label><select required name="propertyId" class="select" onchange="const o=this.options[this.selectedIndex]; if(o&&o.dataset.price){this.form.amount.value=o.dataset.price; this.form.mahalla.value=o.dataset.district||''; this.form.plotNo.value=o.dataset.plot||''; this.form.sellerName.value=o.dataset.owner||''; this.form.sellerPhone.value=o.dataset.ownerphone||'';}">${pOpts || '<option value="">أضف عقاراً أولاً</option>'}</select></div>
       <div class="form-group"><label class="form-label">العميل (المشتري / المستأجر)</label><select required name="clientId" class="select">${cOpts || '<option value="">أضف عميلاً أولاً</option>'}</select></div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">تاريخ البدء</label><input required type="date" name="startDate" class="input" value="${todayISO()}" /></div>
+        <div class="form-group"><label class="form-label">اسم البائع / المؤجّر</label><input name="sellerName" class="input" placeholder="يُعبّأ من العقار تلقائياً" /></div>
+        <div class="form-group"><label class="form-label">هاتف البائع / المؤجّر</label><input name="sellerPhone" class="input" placeholder="0770xxxxxxx" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم هوية البائع / المؤجّر</label><input name="sellerIdNo" class="input" placeholder="اختياري" /></div>
+        <div class="form-group"><label class="form-label">عنوان البائع / المؤجّر</label><input name="sellerAddress" class="input" value="البصرة" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم هوية المشتري / المستأجر</label><input name="buyerIdNo" class="input" placeholder="اختياري" /></div>
+        <div class="form-group"><label class="form-label">عنوان المشتري / المستأجر</label><input name="buyerAddress" class="input" value="البصرة" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">المدينة</label><input name="city" class="input" value="البصرة" /></div>
+        <div class="form-group"><label class="form-label">المحلة / المنطقة</label><input name="mahalla" class="input" placeholder="مناوي لجم" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">الرقم والتسلسل (القطعة)</label><input name="plotNo" class="input" placeholder="145/22" /></div>
+        <div class="form-group"><label class="form-label">مدة الإيجار (للإيجار)</label><input name="durationText" class="input" value="سنة واحدة" placeholder="ستة أشهر / سنة" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">تاريخ التحرير / البدء</label><input required type="date" name="startDate" class="input" value="${todayISO()}" /></div>
         <div class="form-group"><label class="form-label">تاريخ الانتهاء</label><input type="date" name="endDate" class="input" value="${addMonthsISO(todayISO(), 12)}" /></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">قيمة البيع / الإيجار الشهري (د.ع)</label><input required type="number" min="0" name="amount" class="input" /></div>
-        <div class="form-group"><label class="form-label">العربون / التأمين (د.ع)</label><input type="number" min="0" name="deposit" class="input" value="0" /></div>
+        <div class="form-group"><label class="form-label">بدل البيع / الإيجار الشهري (د.ع)</label><input required type="number" min="0" name="amount" class="input" /></div>
+        <div class="form-group"><label class="form-label">المبلغ المستلم / العربون (د.ع)</label><input type="number" min="0" name="deposit" class="input" value="0" /></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">مبلغ الدلالية / العمولة (د.ع)</label><input type="number" min="0" name="commission" class="input" value="0" /></div>
-        <div class="form-group"><label class="form-label">تحديث حالة العقار</label><select name="newPropStatus" class="select"><option value="auto">تلقائي (مباع/مؤجّر)</option><option value="محجوز">محجوز</option><option value="keep">بدون تغيير</option></select></div>
+        <div class="form-group"><label class="form-label">مبلغ الدلالية (د.ع)</label><input type="number" min="0" name="commission" class="input" value="0" /></div>
+        <div class="form-group"><label class="form-label">تضمينات النكول (لعقد البيع)</label><input type="number" min="0" name="penaltyAmount" class="input" value="0" placeholder="د.ع" /></div>
       </div>
-      <div class="form-group"><label class="form-label">ملاحظات العقد</label><textarea name="notes" class="input" rows="2"></textarea></div>
+      <div class="form-group"><label class="form-label">تحديث حالة العقار</label><select name="newPropStatus" class="select"><option value="auto">تلقائي (مباع/مؤجّر)</option><option value="محجوز">محجوز</option><option value="keep">بدون تغيير</option></select></div>
+      <div class="form-group"><label class="form-label">الملاحظات</label><textarea name="notes" class="input" rows="2"></textarea></div>
       <div class="form-group" style="display:flex; align-items:center; gap:8px;">
         <input type="checkbox" id="chk-add-comm" name="addCommissionPayment" checked />
-        <label for="chk-add-comm" style="font-size:0.82rem; font-weight:700;">إصدار وصل قبض تلقائي لمبلغ العمولة في المدفوعات</label>
+        <label for="chk-add-comm" style="font-size:0.8rem; font-weight:700;">إصدار وصل قبض تلقائي لمبلغ الدلالية</label>
       </div>
-      <button type="submit" class="btn btn-primary btn-block">حفظ العقد</button>
+      <button type="submit" class="btn btn-primary btn-block">حفظ وطباعة العقد الرسمي</button>
     </form>
     `
   );
@@ -1348,12 +1417,27 @@ function openContractModal() {
 function saveContractForm(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
+  const prop = state.properties.find((p) => p.id === fd.get('propertyId'));
+  const cl = state.clients.find((x) => x.id === fd.get('clientId'));
   const ct = {
     id: uid('ct'),
     contractNo: fd.get('contractNo').trim(),
     type: fd.get('type'),
     propertyId: fd.get('propertyId'),
     clientId: fd.get('clientId'),
+    sellerName: fd.get('sellerName').trim() || prop?.ownerName || '',
+    sellerPhone: fd.get('sellerPhone').trim() || prop?.ownerPhone || '',
+    sellerIdNo: fd.get('sellerIdNo').trim(),
+    sellerAddress: fd.get('sellerAddress').trim() || 'البصرة',
+    buyerName: cl?.name || '',
+    buyerPhone: cl?.phone || '',
+    buyerIdNo: fd.get('buyerIdNo').trim(),
+    buyerAddress: fd.get('buyerAddress').trim() || 'البصرة',
+    city: fd.get('city').trim() || 'البصرة',
+    mahalla: fd.get('mahalla').trim() || prop?.district || '',
+    plotNo: fd.get('plotNo').trim() || prop?.plotNo || '',
+    durationText: fd.get('durationText').trim() || 'سنة واحدة',
+    penaltyAmount: Number(fd.get('penaltyAmount')) || 0,
     startDate: fd.get('startDate'),
     endDate: fd.get('endDate'),
     amount: Number(fd.get('amount')) || 0,
@@ -1365,14 +1449,12 @@ function saveContractForm(e) {
   };
   state.contracts.unshift(ct);
 
-  const prop = state.properties.find((p) => p.id === ct.propertyId);
   const mode = fd.get('newPropStatus');
   if (prop && mode !== 'keep') {
     prop.status = mode === 'محجوز' ? 'محجوز' : (ct.type === 'بيع' ? 'مباع' : 'مؤجّر');
   }
 
   if (fd.get('addCommissionPayment') && ct.commission > 0) {
-    const cl = state.clients.find((x) => x.id === ct.clientId);
     state.payments.unshift({
       id: uid('pm'),
       receiptNo: String(1001 + state.payments.length),
@@ -1391,7 +1473,7 @@ function saveContractForm(e) {
   pushNotification(`عقد ${ct.type} جديد`, `رقم ${ct.contractNo} • ${prop?.title || ''}`);
   saveState();
   closeModal();
-  showToast('تم حفظ العقد بنجاح', 'success');
+  showToast('تم حفظ العقد الرسمي بنجاح', 'success');
   renderCurrentView();
   openContractDoc(ct.id);
   maybeAutoPrint();
@@ -1402,36 +1484,167 @@ function openContractDoc(contractId) {
   if (!ct) return;
   const pr = state.properties.find((x) => x.id === ct.propertyId);
   const cl = state.clients.find((x) => x.id === ct.clientId);
-  openModal(
-    `وثيقة عقد ${ct.type}`,
-    `
-    <div class="official-doc">
-      <div class="doc-header">
-        <div class="doc-brand">
-          <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
-          <div>
-            <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
-            <div style="font-size:0.71rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())}</div><div style="font-size:0.71rem; color:var(--text-muted);">رقم العقد: ${escapeHTML(ct.contractNo)} • ${ct.startDate}</div>
+
+  const sellerName = ct.sellerName || pr?.ownerName || '';
+  const sellerPhone = ct.sellerPhone || pr?.ownerPhone || '';
+  const buyerName = ct.buyerName || cl?.name || '';
+  const buyerPhone = ct.buyerPhone || cl?.phone || '';
+  const mahalla = ct.mahalla || pr?.district || '';
+  const plotNo = ct.plotNo || pr?.plotNo || '';
+  const city = ct.city || 'البصرة';
+  const remaining = Math.max(0, (Number(ct.amount) || 0) - (Number(ct.deposit) || 0));
+  const penaltyTxt = ct.penaltyAmount > 0 ? formatMoney(ct.penaltyAmount) : '....................';
+
+  let docHtml = '';
+  if (ct.type === 'إيجار') {
+    docHtml = `
+      <div class="paper-contract">
+        ${getContractBrandBannerHtml(false)}
+        <div class="pc-date-row">
+          <span>التاريخ : <span class="pc-val-inline">${escapeHTML(ct.startDate || '')}</span></span>
+          <span>رقم العقد: <span class="pc-val-inline">${escapeHTML(ct.contractNo || '')}</span></span>
+        </div>
+        <div class="pc-doc-pill">عقد إيجار</div>
+        <div class="pc-parties-grid">
+          <div class="pc-party-box">
+            <div class="pc-party-head">المؤجّر</div>
+            <div class="pc-line"><span class="pc-line-lbl">الاسم :</span><span class="pc-line-val">${escapeHTML(sellerName)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">رقم الهوية :</span><span class="pc-line-val">${escapeHTML(ct.sellerIdNo || '')}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">العنوان :</span><span class="pc-line-val">${escapeHTML(ct.sellerAddress || '')}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">النقال :</span><span class="pc-line-val">${escapeHTML(sellerPhone)}</span></div>
+          </div>
+          <div class="pc-party-box">
+            <div class="pc-party-head">المستأجر</div>
+            <div class="pc-line"><span class="pc-line-lbl">الاسم :</span><span class="pc-line-val">${escapeHTML(buyerName)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">رقم الهوية :</span><span class="pc-line-val">${escapeHTML(ct.buyerIdNo || '')}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">العنوان :</span><span class="pc-line-val">${escapeHTML(ct.buyerAddress || '')}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">النقال :</span><span class="pc-line-val">${escapeHTML(buyerPhone)}</span></div>
           </div>
         </div>
-        <span class="doc-badge">عقد ${escapeHTML(ct.type)}</span>
+        <div class="pc-line" style="margin-bottom:8px;">
+          <span class="pc-line-lbl">المدينة :</span><span class="pc-line-val">${escapeHTML(city)}</span>
+          <span class="pc-line-lbl" style="margin-right:10px;">المحلة :</span><span class="pc-line-val">${escapeHTML(mahalla)}</span>
+        </div>
+        <div style="font-weight:900; margin-bottom:4px;">على ما يلي :</div>
+        <div class="pc-clauses">
+          <div class="pc-clause">
+            <strong class="pc-num">أولاً :</strong>
+            أجّر المؤجّر إلى المستأجر : <span class="pc-val-inline">${escapeHTML(pr?.type || 'المحل / الشقة / الغرفة')}</span> ، والموصوفة أعلاه للمدة من تاريخ :
+            <span class="pc-val-inline">${escapeHTML(ct.startDate || '')}</span> إلى تاريخ : <span class="pc-val-inline">${escapeHTML(ct.endDate || '')}</span>
+            <br/>ببدل إيجار شهري وقدره <span class="pc-val-inline">${formatMoney(ct.amount)}</span> شهرياً .
+            <br/>على مدة: <span class="pc-val-inline">${escapeHTML(ct.durationText || 'سنة واحدة')}</span>
+          </div>
+          <div class="pc-clause">
+            <strong class="pc-num">ثانياً :</strong>
+            للمستأجر حق العمل في المأجور خلال مدة الإيجار وليس له الحق بتأجيره إلى الغير بدون موافقة المؤجّر التحريرية وتأييد ضريبة العقار المختصة وخلافه يكون العقد ملغياً .
+          </div>
+          <div class="pc-clause blue">
+            <strong class="pc-num">ثالثاً :</strong>
+            على المستأجر دفع بدل إيجار أو القسط المستحق في ميعاده أو خلال مدة أقصاها عشرة أيام من تاريخ استحقاقه .
+          </div>
+          <div class="pc-clause blue">
+            <strong class="pc-num">رابعاً :</strong>
+            أجور الماء والكهرباء على المستأجر
+          </div>
+          ${ct.notes ? `<div class="pc-clause"><strong class="pc-num">ملاحظات :</strong> ${escapeHTML(ct.notes)}</div>` : ''}
+        </div>
+        <div class="pc-highlight-center">
+          <span class="pc-highlight-bar">ملاحظة: المكتب غير مسؤول عن ما يحدث بين الطرفين ولا يعرف كلاهما للآخر وبنسختين</span>
+        </div>
+        <div class="pc-footer-sigs">
+          <div>توقيع المؤجّر<div class="pc-sig-sub">رقم هوية الأحوال المدنية</div><div class="pc-sig-space"></div></div>
+          <div>توقيع وختم المكتب<div class="pc-sig-sub">${escapeHTML(state.settings.officeName)}</div><div class="pc-sig-space"></div></div>
+          <div>توقيع المستأجر<div class="pc-sig-sub">رقم هوية الأحوال المدنية</div><div class="pc-sig-space"></div></div>
+        </div>
       </div>
-      <div class="doc-grid">
-        <div class="doc-field full"><div class="doc-field-label">العقار</div><div class="doc-field-val">${escapeHTML(pr?.title || '-')} — ${escapeHTML(pr?.district || '')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">الطرف الأول (المالك)</div><div class="doc-field-val">${escapeHTML(pr?.ownerName || '-')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">الطرف الثاني (${ct.type === 'بيع' ? 'المشتري' : 'المستأجر'})</div><div class="doc-field-val">${escapeHTML(cl?.name || '-')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">${ct.type === 'إيجار' ? 'الإيجار الشهري' : 'قيمة البيع'}</div><div class="doc-field-val">${formatMoney(ct.amount)}</div></div>
-        <div class="doc-field"><div class="doc-field-label">العربون / التأمين</div><div class="doc-field-val">${formatMoney(ct.deposit)}</div></div>
-        <div class="doc-field"><div class="doc-field-label">أجرة الدلالية</div><div class="doc-field-val">${formatMoney(ct.commission)}</div></div>
-        <div class="doc-field"><div class="doc-field-label">المدة</div><div class="doc-field-val">${ct.startDate} إلى ${ct.endDate || '-'}</div></div>
-        ${ct.notes ? `<div class="doc-field full"><div class="doc-field-label">الشروط والملاحظات</div><div class="doc-field-val">${escapeHTML(ct.notes)}</div></div>` : ''}
+    `;
+  } else {
+    docHtml = `
+      <div class="paper-contract">
+        ${getContractBrandBannerHtml(false)}
+        <div class="pc-date-row">
+          <span>التاريخ : <span class="pc-val-inline">${escapeHTML(ct.startDate || '')}</span></span>
+          <span>رقم العقد: <span class="pc-val-inline">${escapeHTML(ct.contractNo || '')}</span></span>
+        </div>
+        <div class="pc-parties-grid">
+          <div class="pc-party-box">
+            <div class="pc-party-head">الطرف الأول (البائع)</div>
+            <div class="pc-line"><span class="pc-line-lbl">الاسم :</span><span class="pc-line-val">${escapeHTML(sellerName)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">رقم الهوية :</span><span class="pc-line-val">${escapeHTML(ct.sellerIdNo || '')}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">نقال :</span><span class="pc-line-val">${escapeHTML(sellerPhone)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">العنوان / المحافظة :</span><span class="pc-line-val">${escapeHTML(ct.sellerAddress || '')}</span></div>
+          </div>
+          <div class="pc-party-box">
+            <div class="pc-party-head">الطرف الثاني (المشتري)</div>
+            <div class="pc-line"><span class="pc-line-lbl">الاسم :</span><span class="pc-line-val">${escapeHTML(buyerName)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">رقم الهوية :</span><span class="pc-line-val">${escapeHTML(ct.buyerIdNo || '')}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">نقال :</span><span class="pc-line-val">${escapeHTML(buyerPhone)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">العنوان / المحافظة :</span><span class="pc-line-val">${escapeHTML(ct.buyerAddress || '')}</span></div>
+          </div>
+        </div>
+        <div class="pc-watermark"><div style="font-size:2.4rem; font-weight:900; color:#0e7490;">بيتك علينا</div></div>
+        <div class="pc-clauses">
+          <div style="font-weight:900; margin-bottom:4px;">قد تم الاتفاق بين الطرفين على عقد هذه المقاولة بالشروط الآتية :</div>
+          <div class="pc-clause">
+            <strong class="pc-num">أولاً :</strong>
+            يعترف الطرف الأول بأن قد باع للفريق الثاني العقار المفصل بما يلي :
+            <div class="pc-line" style="margin-top:3px;">
+              <span class="pc-line-lbl">نوع العقار :</span><span class="pc-line-val">${escapeHTML(pr?.type || '')}</span>
+              <span class="pc-line-lbl">الرقم والتسلسل :</span><span class="pc-line-val">${escapeHTML(plotNo)}</span>
+              <span class="pc-line-lbl">المساحة :</span><span class="pc-line-val">${pr?.area ? `${pr.area} م²` : ''}</span>
+              <span class="pc-line-lbl">المحلة :</span><span class="pc-line-val">${escapeHTML(mahalla)}</span>
+            </div>
+          </div>
+          <div class="pc-clause">
+            <strong class="pc-num">ثانياً :</strong>
+            <div class="pc-line"><span class="pc-line-lbl">إن بدل البيع المتفق عليه :</span><span class="pc-line-val">${formatMoney(ct.amount)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">المبلغ المستلم :</span><span class="pc-line-val">${formatMoney(ct.deposit)}</span></div>
+            <div class="pc-line"><span class="pc-line-lbl">المبلغ المتبقي :</span><span class="pc-line-val">${formatMoney(remaining)}</span></div>
+          </div>
+          <div class="pc-clause">
+            <strong class="pc-num">ثالثاً :</strong>
+            إذا امتنع الطرف الأول عن إجراء التقرير أو نكل البيع بأية صورة كانت فإنه ملزم بإعادة العربون إلى الطرف الثاني وما عدا ذلك يتعهد بتأدية تضمينات إلى الفريق الثاني قدرها (<span class="pc-val-inline">${penaltyTxt}</span>) دون الحاجة إلى إنذار رسمي .
+          </div>
+          <div class="pc-clause">
+            <strong class="pc-num">رابعاً :</strong>
+            جميع الرسوم على المشتري والضريبة على البائع .
+          </div>
+          <div class="pc-clause">
+            <strong class="pc-num">خامساً :</strong>
+            يتعهد الطرفان بأن يدفع كل منهما دلالية قدرها (2%) إلى المكتب الذي توسط بعقد البيع بمجرد التوقيع على هذه المقالة وإذا نكل أحد الطرفين عن تنفيذ شروط هذا العقد يتعهد بتأدية ضعفي الدلالية المذكورة أعلاه كما وأنه في حالة وقوع التراضي بين الطرفين على إبطال هذا العقد فإنهما يكونان ملزمين بتأدية الدلالية مهما بلغت .
+          </div>
+          <div class="pc-clause">
+            <strong class="pc-num">سادساً :</strong>
+            إذا نكل أحد الطرفين فإنه ملزم بدفع مبلغ قدره (<span class="pc-val-inline">${penaltyTxt}</span>) .
+          </div>
+          <div class="pc-clause" style="font-weight:800;">
+            وبناءً على حصول التراضي والإيجاب حرر هذا العقد في ${escapeHTML(city)} بتاريخ : <span class="pc-val-inline">${escapeHTML(ct.startDate || '')}</span>
+          </div>
+          <div><span class="pc-highlight-bar">الدلالية لا تسترجع لأي سبب كان</span></div>
+          <div><span class="pc-highlight-bar">المكتب غير مسؤول عن ما يحدث بين الطرفين مجرد كتابة عقد فقط</span></div>
+          <div style="margin-top:6px;">
+            <strong style="color:#0f2942;">الملاحظات :</strong>
+            <div class="pc-notes-lines">${escapeHTML(ct.notes || '')}</div>
+            <div class="pc-notes-lines"></div>
+          </div>
+        </div>
+        <div class="pc-footer-sigs">
+          <div>الطرف الأول (البائع)<div class="pc-sig-space"></div></div>
+          <div class="pc-sig-mid">( المكتب وسطاء وليس كفلاء )</div>
+          <div>الطرف الثاني (المشتري)<div class="pc-sig-space"></div></div>
+        </div>
       </div>
-      <div class="doc-signatures">
-        <div>الطرف الأول (المالك)<div class="sig-line">التوقيع والبصمة</div></div>
-        <div>الطرف الثاني / المكتب<div class="sig-line">التوقيع والختم</div></div>
-      </div>
+    `;
+  }
+
+  openModal(
+    ct.type === 'إيجار' ? 'عقد إيجار رسمي (عقارات المصطفى)' : 'عقد بيع عقار رسمي (عقارات المصطفى)',
+    `
+    ${docHtml}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;" class="no-print">
+      <button class="btn btn-primary" onclick="window.print()">طباعة العقد (A4)</button>
+      <button class="btn btn-whatsapp" onclick="sendRentReminderWhatsApp('${ct.id}')">إرسال واتساب</button>
     </div>
-    <button class="btn btn-primary btn-block no-print" onclick="window.print()">طباعة العقد</button>
     `
   );
 }
@@ -1487,7 +1700,7 @@ function openCarContractModal(carId = null) {
   const c = carId ? (state.carContracts || []).find((x) => x.id === carId) : null;
   const autoNo = `CAR-${701 + (state.carContracts || []).length}`;
   openModal(
-    c ? 'تعديل عقد بيع سيارة' : 'إنشاء عقد بيع سيارة جديد',
+    c ? 'تعديل عقد بيع سيارة' : 'عقد بيع ابتدائي (سيارة — مكتب المصطفى)',
     `
     <form onsubmit="saveCarContractForm(event, '${carId || ''}')">
       <div class="form-row">
@@ -1495,47 +1708,68 @@ function openCarContractModal(carId = null) {
         <div class="form-group"><label class="form-label">التاريخ</label><input required type="date" name="date" class="input" value="${escapeHTML(c?.date || todayISO())}" /></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">نوع / ماركة السيارة</label><input required name="makeModel" class="input" placeholder="مثال: تويوتا كامري" value="${escapeHTML(c?.makeModel || '')}" /></div>
+        <div class="form-group"><label class="form-label">الطراز / نوع السيارة</label><input required name="makeModel" class="input" placeholder="مثال: تويوتا كامري" value="${escapeHTML(c?.makeModel || '')}" /></div>
         <div class="form-group"><label class="form-label">الموديل (السنة)</label><input required name="year" class="input" placeholder="2022" value="${escapeHTML(c?.year || '')}" /></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">اللون</label><input name="color" class="input" placeholder="أبيض / أسود..." value="${escapeHTML(c?.color || '')}" /></div>
-        <div class="form-group"><label class="form-label">رقم اللوحة / المحافظة</label><input required name="plateNo" class="input" placeholder="البصرة 12345" value="${escapeHTML(c?.plateNo || '')}" /></div>
+        <div class="form-group"><label class="form-label">رقم السيارة (اللوحة)</label><input required name="plateNo" class="input" placeholder="البصرة 12345" value="${escapeHTML(c?.plateNo || '')}" /></div>
+        <div class="form-group">
+          <label class="form-label">نوع التسجيل</label>
+          <select name="plateType" class="select">
+            <option value="خصوصي" ${(!c?.plateType || c?.plateType === 'خصوصي') ? 'selected' : ''}>خصوصي</option>
+            <option value="أجرة" ${c?.plateType === 'أجرة' ? 'selected' : ''}>أجرة</option>
+            <option value="حمل" ${c?.plateType === 'حمل' ? 'selected' : ''}>حمل</option>
+          </select>
+        </div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">رقم الشاصي (VIN)</label><input name="chassisNo" class="input" style="direction:ltr;" placeholder="اختياري..." value="${escapeHTML(c?.chassisNo || '')}" /></div>
-        <div class="form-group"><label class="form-label">الممشى (العداد)</label><input name="mileage" class="input" placeholder="مثال: 45,000 كم" value="${escapeHTML(c?.mileage || '')}" /></div>
+        <div class="form-group"><label class="form-label">اللون</label><input name="color" class="input" placeholder="أبيض لؤلؤي" value="${escapeHTML(c?.color || '')}" /></div>
+        <div class="form-group"><label class="form-label">العداد / الممشى</label><input name="mileage" class="input" placeholder="38,000 كم" value="${escapeHTML(c?.mileage || '')}" /></div>
       </div>
+      <div class="form-group"><label class="form-label">رقم الشاصي (VIN)</label><input name="chassisNo" class="input" style="direction:ltr;" placeholder="اختياري..." value="${escapeHTML(c?.chassisNo || '')}" /></div>
+      <hr style="border:none; border-top:1px dashed var(--border); margin:8px 0;" />
+      <div class="item-meta" style="font-weight:800; color:#b91c1c; margin-bottom:6px;">الطرف الأول (البائع)</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">الاسم</label><input required name="sellerName" class="input" value="${escapeHTML(c?.sellerName || '')}" /></div>
+        <div class="form-group"><label class="form-label">المهنة</label><input name="sellerJob" class="input" value="${escapeHTML(c?.sellerJob || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم الهوية</label><input name="sellerIdNo" class="input" value="${escapeHTML(c?.sellerIdNo || '')}" /></div>
+        <div class="form-group"><label class="form-label">رقم الهاتف</label><input type="tel" name="sellerPhone" class="input" placeholder="0770xxxxxxx" value="${escapeHTML(c?.sellerPhone || '')}" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">السكن</label><input name="sellerAddress" class="input" value="${escapeHTML(c?.sellerAddress || 'البصرة')}" /></div>
+      <hr style="border:none; border-top:1px dashed var(--border); margin:8px 0;" />
+      <div class="item-meta" style="font-weight:800; color:#b91c1c; margin-bottom:6px;">الطرف الثاني (المشتري)</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">الاسم</label><input required name="buyerName" class="input" value="${escapeHTML(c?.buyerName || '')}" /></div>
+        <div class="form-group"><label class="form-label">المهنة</label><input name="buyerJob" class="input" value="${escapeHTML(c?.buyerJob || '')}" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">رقم الهوية</label><input name="buyerIdNo" class="input" value="${escapeHTML(c?.buyerIdNo || '')}" /></div>
+        <div class="form-group"><label class="form-label">رقم الهاتف (واتساب)</label><input type="tel" name="buyerPhone" class="input" placeholder="0780xxxxxxx" value="${escapeHTML(c?.buyerPhone || '')}" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">السكن</label><input name="buyerAddress" class="input" value="${escapeHTML(c?.buyerAddress || 'البصرة')}" /></div>
       <hr style="border:none; border-top:1px dashed var(--border); margin:8px 0;" />
       <div class="form-row">
-        <div class="form-group"><label class="form-label">اسم البائع</label><input required name="sellerName" class="input" value="${escapeHTML(c?.sellerName || '')}" /></div>
-        <div class="form-group"><label class="form-label">هاتف البائع</label><input type="tel" name="sellerPhone" class="input" placeholder="0770xxxxxxx" value="${escapeHTML(c?.sellerPhone || '')}" /></div>
+        <div class="form-group"><label class="form-label">بمبلغ قدره (السعر الكلي د.ع)</label><input required type="number" min="0" name="totalPrice" class="input" value="${c?.totalPrice ?? ''}" /></div>
+        <div class="form-group"><label class="form-label">قبض البائع (الواصل د.ع)</label><input type="number" min="0" name="paidAmount" class="input" value="${c?.paidAmount ?? 0}" /></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">اسم المشتري</label><input required name="buyerName" class="input" value="${escapeHTML(c?.buyerName || '')}" /></div>
-        <div class="form-group"><label class="form-label">هاتف المشتري (واتساب)</label><input type="tel" name="buyerPhone" class="input" placeholder="0780xxxxxxx" value="${escapeHTML(c?.buyerPhone || '')}" /></div>
+        <div class="form-group"><label class="form-label">الدلالية / العمولة (د.ع)</label><input type="number" min="0" name="commission" class="input" value="${c?.commission ?? 0}" /></div>
+        <div class="form-group"><label class="form-label">الساعة</label><input type="time" name="time" class="input" value="${escapeHTML(c?.time || new Date().toTimeString().slice(0, 5))}" /></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">رقم هوية البائع</label><input name="sellerIdNo" class="input" placeholder="اختياري" value="${escapeHTML(c?.sellerIdNo || '')}" /></div>
-        <div class="form-group"><label class="form-label">رقم هوية المشتري</label><input name="buyerIdNo" class="input" placeholder="اختياري" value="${escapeHTML(c?.buyerIdNo || '')}" /></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">السعر الكلي (د.ع)</label><input required type="number" min="0" name="totalPrice" class="input" value="${c?.totalPrice ?? ''}" /></div>
-        <div class="form-group"><label class="form-label">الواصل / العربون (د.ع)</label><input type="number" min="0" name="paidAmount" class="input" value="${c?.paidAmount ?? 0}" /></div>
-      </div>
-      <div class="form-group"><label class="form-label">مبلغ الدلالية / العمولة (د.ع)</label><input type="number" min="0" name="commission" class="input" value="${c?.commission ?? 0}" /></div>
-      <div class="form-group"><label class="form-label">ملاحظات وشروط البيع</label><textarea name="notes" class="input" rows="2">${escapeHTML(c?.notes || '')}</textarea></div>
+      <div class="form-group"><label class="form-label">الملاحظات</label><textarea name="notes" class="input" rows="2">${escapeHTML(c?.notes || '')}</textarea></div>
       ${!carId ? `
         <div class="form-group" style="display:flex; align-items:center; gap:8px;">
           <input type="checkbox" id="chk-car-comm" name="addCommissionPayment" checked />
-          <label for="chk-car-comm" style="font-size:0.8rem; font-weight:700;">إصدار وصل قبض تلقائي لمبلغ العمولة في المدفوعات</label>
+          <label for="chk-car-comm" style="font-size:0.8rem; font-weight:700;">إصدار وصل قبض تلقائي لمبلغ الدلالية</label>
         </div>
       ` : ''}
       <div class="form-group" style="display:flex; align-items:center; gap:8px;">
         <input type="checkbox" id="chk-car-print" name="autoPrintNow" ${state.settings.autoPrint !== false ? 'checked' : ''} />
         <label for="chk-car-print" style="font-size:0.8rem; font-weight:700;">🖨 طباعة العقد تلقائياً بعد الحفظ</label>
       </div>
-      <button type="submit" class="btn btn-primary btn-block">${c ? 'حفظ التعديلات وفتح العقد' : 'حفظ عقد بيع السيارة'}</button>
+      <button type="submit" class="btn btn-primary btn-block">${c ? 'حفظ التعديلات وفتح العقد' : 'حفظ وطباعة عقد بيع السيارة'}</button>
     </form>
     `
   );
@@ -1549,19 +1783,24 @@ function saveCarContractForm(e, carId) {
     id: carId || uid('car'),
     contractNo: fd.get('contractNo').trim(),
     date: fd.get('date'),
-    time: new Date().toTimeString().slice(0, 5),
+    time: fd.get('time') || new Date().toTimeString().slice(0, 5),
     makeModel: fd.get('makeModel').trim(),
     year: fd.get('year').trim(),
     color: fd.get('color').trim(),
     plateNo: fd.get('plateNo').trim(),
+    plateType: fd.get('plateType') || 'خصوصي',
     chassisNo: fd.get('chassisNo').trim(),
     mileage: fd.get('mileage').trim(),
     sellerName: fd.get('sellerName').trim(),
+    sellerJob: fd.get('sellerJob').trim(),
     sellerPhone: fd.get('sellerPhone').trim(),
     sellerIdNo: fd.get('sellerIdNo').trim(),
+    sellerAddress: fd.get('sellerAddress').trim(),
     buyerName: fd.get('buyerName').trim(),
+    buyerJob: fd.get('buyerJob').trim(),
     buyerPhone: fd.get('buyerPhone').trim(),
     buyerIdNo: fd.get('buyerIdNo').trim(),
+    buyerAddress: fd.get('buyerAddress').trim(),
     totalPrice: Number(fd.get('totalPrice')) || 0,
     paidAmount: Number(fd.get('paidAmount')) || 0,
     commission: Number(fd.get('commission')) || 0,
@@ -1604,44 +1843,80 @@ function openCarContractDoc(carId, autoPrintNow = false) {
   const c = (state.carContracts || []).find((x) => x.id === carId);
   if (!c) return;
   const rem = Math.max(0, (Number(c.totalPrice) || 0) - (Number(c.paidAmount) || 0));
+  const dayName = getArabicWeekday(c.date);
+
   openModal(
-    'وثيقة عقد بيع سيارة رسمي',
+    'عقد بيع سيارة ابتدائي (مكتب المصطفى)',
     `
-    <div class="official-doc">
-      <div class="doc-header">
-        <div class="doc-brand">
-          <div class="doc-logo">${getOfficeLogoHtml(24)}</div>
-          <div>
-            <div style="font-weight:800; color:var(--primary-dark);">${escapeHTML(state.settings.officeName)}</div>
-            <div style="font-size:0.71rem; color:var(--text-muted);">${escapeHTML(getOfficeContactLine())}</div>
-            <div style="font-size:0.71rem; color:var(--text-muted);">رقم العقد: ${escapeHTML(c.contractNo)} • ${c.date}</div>
-          </div>
+    <div class="paper-contract">
+      ${getContractBrandBannerHtml(true)}
+      <div class="pc-doc-pill">عقد بيع ابتدائي</div>
+      <div class="pc-date-row">
+        <span>التاريخ : <span class="pc-val-inline">${escapeHTML(c.date || '')}</span></span>
+        <span>رقم العقد: <span class="pc-val-inline">${escapeHTML(c.contractNo || '')}</span></span>
+      </div>
+      <div class="pc-parties-grid">
+        <div class="pc-party-box car-box">
+          <div class="pc-party-head">الطرف الأول (البائع)</div>
+          <div class="pc-line"><span class="pc-line-lbl">الاسم :</span><span class="pc-line-val">${escapeHTML(c.sellerName)}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">المهنة :</span><span class="pc-line-val">${escapeHTML(c.sellerJob || '')}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">رقم الهوية :</span><span class="pc-line-val">${escapeHTML(c.sellerIdNo || '')}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">رقم الهاتف :</span><span class="pc-line-val">${escapeHTML(c.sellerPhone || '')}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">السكن :</span><span class="pc-line-val">${escapeHTML(c.sellerAddress || '')}</span></div>
         </div>
-        <span class="doc-badge">عقد بيع سيارة</span>
+        <div class="pc-party-box car-box">
+          <div class="pc-party-head">الطرف الثاني (المشتري)</div>
+          <div class="pc-line"><span class="pc-line-lbl">الاسم :</span><span class="pc-line-val">${escapeHTML(c.buyerName)}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">المهنة :</span><span class="pc-line-val">${escapeHTML(c.buyerJob || '')}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">رقم الهوية :</span><span class="pc-line-val">${escapeHTML(c.buyerIdNo || '')}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">رقم الهاتف :</span><span class="pc-line-val">${escapeHTML(c.buyerPhone || '')}</span></div>
+          <div class="pc-line"><span class="pc-line-lbl">السكن :</span><span class="pc-line-val">${escapeHTML(c.buyerAddress || '')}</span></div>
+        </div>
       </div>
-      <div class="doc-amount">
-        <strong style="font-size:0.9rem;">${escapeHTML(c.makeModel)} ${escapeHTML(c.year || '')}</strong>
-        <strong style="font-size:1.1rem; color:var(--primary);">${formatMoney(c.totalPrice)}</strong>
+
+      <div style="font-weight:900; color:#b91c1c; font-size:0.78rem; margin-bottom:4px;">اتفق الطرفان حسب ما يلي :-</div>
+      <div class="pc-line">
+        <span class="pc-line-lbl">باع الطرف الأول للطرف الثاني السيارة المرقمة :</span>
+        <span class="pc-line-val">${escapeHTML(c.plateNo || '')}</span>
+        <span class="pc-line-lbl">(${escapeHTML(c.plateType || 'خصوصي')})</span>
       </div>
-      <div class="doc-grid">
-        <div class="doc-field"><div class="doc-field-label">رقم اللوحة / المحافظة</div><div class="doc-field-val">${escapeHTML(c.plateNo || '-')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">اللون</div><div class="doc-field-val">${escapeHTML(c.color || '-')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">رقم الشاصي (VIN)</div><div class="doc-field-val" style="direction:ltr; font-size:0.76rem;">${escapeHTML(c.chassisNo || '-')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">العداد / الممشى</div><div class="doc-field-val">${escapeHTML(c.mileage || '-')}</div></div>
-        <div class="doc-field"><div class="doc-field-label">الطرف الأول (البائع)</div><div class="doc-field-val">${escapeHTML(c.sellerName)}<br/><span style="font-size:0.72rem; color:var(--text-muted);">${escapeHTML(c.sellerPhone || '')}${c.sellerIdNo ? ` • هوية: ${escapeHTML(c.sellerIdNo)}` : ''}</span></div></div>
-        <div class="doc-field"><div class="doc-field-label">الطرف الثاني (المشتري)</div><div class="doc-field-val">${escapeHTML(c.buyerName)}<br/><span style="font-size:0.72rem; color:var(--text-muted);">${escapeHTML(c.buyerPhone || '')}${c.buyerIdNo ? ` • هوية: ${escapeHTML(c.buyerIdNo)}` : ''}</span></div></div>
-        <div class="doc-field"><div class="doc-field-label">الواصل / العربون</div><div class="doc-field-val" style="color:var(--success);">${formatMoney(c.paidAmount)}</div></div>
-        <div class="doc-field"><div class="doc-field-label">المتبقي بذمة المشتري</div><div class="doc-field-val" style="color:${rem > 0 ? 'var(--danger)' : 'var(--success)'};">${formatMoney(rem)}</div></div>
-        <div class="doc-field full"><div class="doc-field-label">أجرة الدلالية / العمولة</div><div class="doc-field-val">${formatMoney(c.commission)}</div></div>
-        ${c.notes ? `<div class="doc-field full"><div class="doc-field-label">الشروط والملاحظات</div><div class="doc-field-val">${escapeHTML(c.notes)}</div></div>` : ''}
+      <div class="pc-line">
+        <span class="pc-line-lbl">موديل :</span><span class="pc-line-val">${escapeHTML(c.year || '')}</span>
+        <span class="pc-line-lbl">طراز :</span><span class="pc-line-val">${escapeHTML(c.makeModel || '')}</span>
+        <span class="pc-line-lbl">اللون :</span><span class="pc-line-val">${escapeHTML(c.color || '')}</span>
       </div>
-      <div class="doc-signatures">
-        <div>توقيع وبصمة البائع<div class="sig-line">الاسم والتوقيع</div></div>
-        <div>توقيع وبصمة المشتري / المكتب<div class="sig-line">التوقيع والختم</div></div>
+      <div class="pc-line"><span class="pc-line-lbl">رقم الشاصي :</span><span class="pc-line-val" style="direction:ltr; text-align:right;">${escapeHTML(c.chassisNo || '')}</span></div>
+      <div class="pc-line"><span class="pc-line-lbl">بمبلغ قدره :</span><span class="pc-line-val">${formatMoney(c.totalPrice)}</span></div>
+      <div class="pc-line"><span class="pc-line-lbl">وقد قبض البائع مبلغ قدره :</span><span class="pc-line-val">${formatMoney(c.paidAmount)}</span></div>
+      <div class="pc-line"><span class="pc-line-lbl">والباقي قدره :</span><span class="pc-line-val">${formatMoney(rem)}</span></div>
+      <div class="pc-line"><span class="pc-line-lbl">الملاحظات :</span><span class="pc-line-val">${escapeHTML(c.notes || '')}</span></div>
+
+      <div style="font-weight:900; color:#0f2942; font-size:0.75rem; margin-top:6px;">عُقدت هذه الاتفاقية بين الطرفين حسبما يلي :</div>
+      <div class="pc-terms-box">
+        <ul>
+          <li>باع الطرف الأول إلى الطرف الثاني السيارة المدرجة أوصافها أعلاه بالمبلغ المحرر وقبلها بعد الكشف والفحص وأصبح منذ الآن مسؤولاً عنها ولا يحق له النكول في الشراء وكذلك لا يحق للبائع بعد استلامه للثمن والموافقة على البيع وتوقيعه العقد النكول أو الرجوع في البيع .</li>
+          <li>تسلم الطرف الثاني (المشتري) السيارة المذكورة تفاصيلها وتصرف بها وقبلها على كل عيب بعد الفحص والاطلاع وأصبح منذ الآن مسؤولاً عن دفع كل مبلغ يترتب على السيارة وتعهد بعدم بيعها أو إخراجها من حوزته ما لم يسدد تمام الدين المتبقي عليها وتسجيلها باسمه في المرور .</li>
+          <li>يعتبر وصل استلام المعطى بالمبلغ باطلاً عند تحويل ملكية السيارة .</li>
+          <li>لا يجوز لأي من الطرفين النكول عن أي بند من بنود هذا العقد ومن ينكل يدفع مبلغاً وقدره (<strong>20%</strong>) من قيمة السيارة والمشتري مسؤول عن دفع رسوم ضريبة الدولة إن وجدت .</li>
+          <li>المكتب غير مسؤول والطرفان يعرف كل منهما الآخر وتم الاتفاق خارج المكتب .</li>
+        </ul>
+      </div>
+
+      <div class="pc-date-row" style="margin-top:6px;">
+        <span>حرر هذا العقد في البصرة بتاريخ : <span class="pc-val-inline">${escapeHTML(c.date || '')}</span></span>
+        <span>اليوم : <span class="pc-val-inline">${escapeHTML(dayName)}</span></span>
+        <span>الساعة : <span class="pc-val-inline">${formatTime12h(c.time)}</span></span>
+      </div>
+      <div class="pc-highlight-center">
+        <span class="pc-highlight-bar">ملاحظة: المكتب غير مسؤول عن ما يحدث بين الطرفين ولا يعرف كلاهما للآخر وبنسختين</span>
+      </div>
+      <div class="pc-footer-sigs two">
+        <div>توقيع البائع<div class="pc-sig-sub">وقبول الطرف الأول</div><div class="pc-sig-space"></div></div>
+        <div>الطرف الثاني المشتري<div class="pc-sig-sub">عن قرار وقبول الطرف الثاني</div><div class="pc-sig-space"></div></div>
       </div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;" class="no-print">
-      <button class="btn btn-primary" onclick="window.print()">طباعة العقد</button>
+      <button class="btn btn-primary" onclick="window.print()">طباعة العقد (A4)</button>
       <button class="btn btn-whatsapp" onclick="sendCarContractWhatsApp('${c.id}', 'buyer')">إرسال واتساب</button>
     </div>
     `
